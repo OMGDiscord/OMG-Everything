@@ -90,6 +90,10 @@ client.once('clientReady', async () => {
     name: 'adminhelp',
     description: 'Displays list of Admin commands.',
   });
+  await client.application?.commands.create({
+    name: 'joke',
+    description: 'Tells a random joke.',
+  });
 });
 
 // listen for command interactions
@@ -110,12 +114,16 @@ client.on('interactionCreate', async interaction => {
         { name: '/meme', value: 'Displays a random meme from meme api' },
         { name: '/upload', value: 'Uploads a secrect File' },
         { name: '/reasons-why-to-never-upgrade-to-windows-11', value: 'Bad but pepole asked for it' },
+        { name: '/joke', value: 'Tells a random joke' },
 
         // Add more command fields here if needed
       );
 
     // Reply to the interaction with the embed
     interaction.reply({ embeds: [embed] });
+  }
+  if (interaction.commandName === 'joke') {
+    await interaction.reply(getRandomJoke());
   }
   if (interaction.commandName === 'adminhelp') {
     const embed = new EmbedBuilder()
@@ -134,6 +142,9 @@ client.on('interactionCreate', async interaction => {
 
     // Reply to the interaction with the embed
     interaction.reply({ embeds: [embed] });
+  }
+  if (interaction.commandName === 'joke') {
+    await interaction.reply(getRandomJoke());
   }
   if (interaction.commandName === 'ping') {
     const startTime = Date.now();
@@ -1103,7 +1114,11 @@ client.on('messageCreate', message => {
   }
 });
 client.on('messageCreate', message => {
-  if (message.content.toLowerCase().startsWith('<@1110480684700668024> , are you real?')) {
+  if (message.author.bot) return;
+  const botMention = `<@${message.client.user.id}>`;
+  const botMentionWithNickname = `<@!${message.client.user.id}>`;
+  const content = message.content.toLowerCase();
+  if (content.startsWith(`${botMention} , are you real?`) || content.startsWith(`${botMentionWithNickname} , are you real?`)) {
     const reasons = [
       'No, I am not real. I am just a bunch of code.',
       'Real as Discord JS can be.',
@@ -1119,7 +1134,10 @@ client.on('messageCreate', message => {
   }
 });
 client.on('messageCreate', message => {
-  if (message.content.startsWith('<@1110480684700668024> , kys')) {
+  if (message.author.bot) return;
+  const botMention = `<@${message.client.user.id}>`;
+  const botMentionWithNickname = `<@!${message.client.user.id}>`;
+  if (message.content.startsWith(`${botMention} , kys`) || message.content.startsWith(`${botMentionWithNickname} , kys`)) {
     const reasons = [
       'You kill your self.',
       'I am just bunch of code, I CANT DIE, TRUST ME.',
@@ -1135,21 +1153,30 @@ client.on('messageCreate', message => {
     message.channel.send(`${randomReason}`);
   }
 });
-client.on('messageCreate', message => {
-  if (message.content.startsWith('<@1110480684700668024> , fk')) {
-    const reasons = [
-      'fk.',
-      'Swearing is not allowed.',
-      'wdym by fk? ||fuck||?.',
-      'PLEASE, SWEARING is not allowed.',
-      'Please leave/die, so people can be happy'
-    ];
-    // Choose a random reason from the array
-    const randomIndex = Math.floor(Math.random() * reasons.length);
-    const randomReason = reasons[randomIndex];
+const JOKES = [
+  'Are you a smart fella, or a fart smella!?',
+  'SteavenGamerYT.',
+  '1 person was in evlator why did he go to the floor level 1? its becouse he is short.',
+  'A sandwich with 10 slices of salami.',
+  'no ping for me :(',
+  'someone wasfasting went to kitchen and slipped on the ground , his slipper flied out,hitten a knife, theapple fallen intohismouth, thenthe knifefallenonpizza so it cut it midflyandwentintohismouth thenacokehitten by a flyerwentintohisthrought andthen called scholarif he ruinedhisfast or itshalalto continue fasting',
+  'there was 2 none Muslims in desert city. they found a mosque and they decided to go to visit it to get food and care. so person A said I will say that my name is Ahmed instead of David to get food and care. person B said I will keep my name as it is (John). person A said bro they wont give you a thing and copy my trick. Person B refused and told him that he will keep it as it is. when they entered the mosque they asked for there names. and they gave person B (john) food and water. and when person A asked for food and water, they said "oh good one Ahmed (good joke), we are in Ramadan brother you forgot?"'
+];
 
-    // Send the random reason as a message
-    message.channel.send(`${randomReason}`);
+function getRandomJoke() {
+  const randomIndex = Math.floor(Math.random() * JOKES.length);
+  return JOKES[randomIndex];
+}
+
+client.on('messageCreate', message => {
+  if (message.author.bot) return;
+  const botMention = `<@${message.client.user.id}>`;
+  const botMentionWithNickname = `<@!${message.client.user.id}>`;
+  if (
+    message.content.startsWith(`${botMention} tell me a joke`) ||
+    message.content.startsWith(`${botMentionWithNickname} tell me a joke`)
+  ) {
+    message.channel.send(getRandomJoke());
   }
 });
 
