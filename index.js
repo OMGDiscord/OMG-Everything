@@ -9,7 +9,11 @@ const {
   PermissionsBitField,
   ApplicationCommandOptionType,
   Partials,
-  EmbedBuilder
+  EmbedBuilder,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  MessageFlags
 } = require('discord.js');
 
 const client = new Client({
@@ -34,10 +38,15 @@ const OMG_BOTS_CHANNEL_ID = process.env.OMG_BOTS_CHANNEL_ID;
 const welcomeChannelId = process.env.WELCOME_CHANNEL_ID;
 const leaveChannelId = process.env.LEAVE_CHANNEL_ID;
 const RectonRolesChannelId = process.env.RECTON_ROLES_CHANNEL_ID;
-const SWEAR_EXEMPT_CHANNEL_ID = process.env.SWEAR_EXEMPT_CHANNEL_ID || '1566128445270794400';
+const SWEAR_EXEMPT_CHANNEL_ID = process.env.SWEAR_EXEMPT_CHANNEL_ID || '1586773356839964743';
+const VERIFY_CHANNEL_ID = process.env.VERIFY_CHANNEL_ID || '1586773314704113876';
+const RULES_CHANNEL_ID = process.env.RULES_CHANNEL_ID || '1586773323973656618';
+const INFO_CHANNEL_ID = process.env.INFO_CHANNEL_ID || '1586773322434093190';
+const ROLE_MEMBER_ID = process.env.ROLE_MEMBER_ID || '1586773311319179316';
+const VERIFY_BUTTON_ID = 'verify_member_button';
 
 function isFilterExemptChannel(channelId) {
-  const exemptChannelIds = ['1566128445270794400'];
+  const exemptChannelIds = ['1586773356839964743'];
   if (process.env.SWEAR_EXEMPT_CHANNEL_ID) {
     exemptChannelIds.push(process.env.SWEAR_EXEMPT_CHANNEL_ID);
   }
@@ -94,10 +103,62 @@ client.once('clientReady', async () => {
     name: 'joke',
     description: 'Tells a random joke.',
   });
+  await client.application?.commands.create({
+    name: 'setupverify',
+    description: 'Sends or updates the verification message in the verify channel.',
+    defaultMemberPermissions: PermissionsBitField.Flags.Administrator,
+    options: [
+      {
+        name: 'message_id',
+        type: ApplicationCommandOptionType.String,
+        description: 'Optional existing verification message ID to edit instead of sending a new one',
+        required: false,
+      },
+    ],
+  });
+  await client.application?.commands.create({
+    name: 'sendrules',
+    description: 'Sends or updates the server rules message in the rules channel.',
+    defaultMemberPermissions: PermissionsBitField.Flags.Administrator,
+    options: [
+      {
+        name: 'channel',
+        type: ApplicationCommandOptionType.Channel,
+        description: 'Optional channel to send the rules in (defaults to #📜rules)',
+        required: false,
+      },
+      {
+        name: 'message_id',
+        type: ApplicationCommandOptionType.String,
+        description: 'Optional existing rules message ID to edit instead of sending a new one',
+        required: false,
+      },
+    ],
+  });
+  await client.application?.commands.create({
+    name: 'sendinfo',
+    description: 'Sends or updates the server info message in the info channel.',
+    defaultMemberPermissions: PermissionsBitField.Flags.Administrator,
+    options: [
+      {
+        name: 'channel',
+        type: ApplicationCommandOptionType.Channel,
+        description: 'Optional channel to send the info in (defaults to #info)',
+        required: false,
+      },
+      {
+        name: 'message_id',
+        type: ApplicationCommandOptionType.String,
+        description: 'Optional existing info message ID to edit instead of sending a new one',
+        required: false,
+      },
+    ],
+  });
 });
 
 // listen for command interactions
 client.on('interactionCreate', async interaction => {
+  if (!interaction.isChatInputCommand()) return;
   const { SlashCommandBuilder } = require('@discordjs/builders');
   const { MessageEmbed } = require('discord.js');
   const { commandName, options } = interaction;
@@ -136,6 +197,9 @@ client.on('interactionCreate', async interaction => {
         { name: '/nicknameremove', value: 'Removes the nickname from all members' },
         { name: '/setupcolors', value: 'Sends the color reaction roles menu' },
         { name: '/setuposes', value: 'Sends the OS reaction roles menu' },
+        { name: '/setupverify', value: 'Sends the verification message in #verify-here' },
+        { name: '/sendrules', value: 'Sends or updates the server rules in #📜rules' },
+        { name: '/sendinfo', value: 'Sends or updates the server info in #info' },
 
         // Add more command fields here if needed
       );
@@ -189,6 +253,38 @@ client.on('interactionCreate', async interaction => {
     }
 
     await interaction.editReply(`Removed ${removed} nickname(s). Failed for ${failed} member(s).`);
+  }
+
+  if (interaction.commandName === 'setupverify') {
+    if (!interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator)) {
+      return interaction.reply({ content: 'You do not have permission to use this command.', flags: MessageFlags.Ephemeral });
+    }
+
+    const messageId = interaction.options.getString('message_id');
+    const result = await sendOrUpdateVerificationMessage(messageId);
+    return interaction.reply({ content: result.message, flags: MessageFlags.Ephemeral });
+  }
+
+  if (interaction.commandName === 'sendrules') {
+    if (!interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator)) {
+      return interaction.reply({ content: 'You do not have permission to use this command.', flags: MessageFlags.Ephemeral });
+    }
+
+    const targetChannel = interaction.options.getChannel('channel');
+    const messageId = interaction.options.getString('message_id');
+    const result = await sendOrUpdateRulesMessage(targetChannel?.id || RULES_CHANNEL_ID, messageId);
+    return interaction.reply({ content: result.message, flags: MessageFlags.Ephemeral });
+  }
+
+  if (interaction.commandName === 'sendinfo') {
+    if (!interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator)) {
+      return interaction.reply({ content: 'You do not have permission to use this command.', flags: MessageFlags.Ephemeral });
+    }
+
+    const targetChannel = interaction.options.getChannel('channel');
+    const messageId = interaction.options.getString('message_id');
+    const result = await sendOrUpdateInfoMessage(targetChannel?.id || INFO_CHANNEL_ID, messageId);
+    return interaction.reply({ content: result.message, flags: MessageFlags.Ephemeral });
   }
 });
 
@@ -1383,6 +1479,10 @@ const colorRoles = {
   '🌺': process.env.ROLE_PROBABLY_MAGENTA_ID,
   '💙': process.env.ROLE_GOOD_BLUE_ID,
   '💎': process.env.ROLE_ROYAL_BLUE_ID,
+  '🌊': process.env.ROLE_OCEAN_TEAL_ID,
+  '🍊': process.env.ROLE_NEON_BROWN_ID,
+  '💩': process.env.ROLE_DISGUSTING_BROWN_ID,
+  '🍇': process.env.ROLE_VEXBOLTS_VIOLET_ID,
 };
 
 // Map emojis to the OS role IDs from your .env
@@ -1434,7 +1534,11 @@ client.on('messageCreate', async (message) => {
         "⚫ - Dark Black\n" +
         "🌺 - Probably Magenta\n" +
         "💙 - Good Blue\n" +
-        "💎 - Royal Blue"
+        "💎 - Royal Blue\n" +
+        "🌊 - Ocean Teal\n" +
+        "🍊 - Neon Brown\n" +
+        "💩 - Disgusting Brown\n" +
+        "🍇 - Vexbolts Violet"
       )
       .setColor('#0099ff');
 
@@ -1455,7 +1559,7 @@ client.on('messageCreate', async (message) => {
     }
 
     // Add the reactions to the message (it will skip ones that are already there)
-    const emojis = ['🌲', '🍏', '🩸', '⚡', '🌸', '🔮', '🃏', '🧀', '⚪', '⚫', '🌺', '💙', '💎'];
+    const emojis = ['🌲', '🍏', '🩸', '⚡', '🌸', '🔮', '🃏', '🧀', '⚪', '⚫', '🌺', '💙', '💎', '🌊', '🍊', '💩', '🍇'];
     for (const emoji of emojis) {
       await reactionMessage.react(emoji).catch(() => { });
     }
@@ -1510,6 +1614,337 @@ client.on('messageCreate', async (message) => {
     for (const emoji of emojis) {
       await reactionMessage.react(emoji).catch(() => { });
     }
+  }
+
+  // Type "/setupverify" to send the verification message, or "/setupverify [Message_ID]" to update an existing one
+  if (command === '/setupverify' && message.member?.permissions.has(PermissionsBitField.Flags.Administrator)) {
+    const messageId = args[0];
+    const result = await sendOrUpdateVerificationMessage(messageId);
+    return message.reply(result.message);
+  }
+
+  // Type "/sendrules" to send the rules embed, or "/sendrules [Message_ID]" to update an existing one
+  if (command === '/sendrules' && message.member?.permissions.has(PermissionsBitField.Flags.Administrator)) {
+    const messageId = args[0];
+    const result = await sendOrUpdateRulesMessage(RULES_CHANNEL_ID, messageId);
+    return message.reply(result.message);
+  }
+
+  // Type "/sendinfo" to send the info embed, or "/sendinfo [Message_ID]" to update an existing one
+  if (command === '/sendinfo' && message.member?.permissions.has(PermissionsBitField.Flags.Administrator)) {
+    const messageId = args[0];
+    const result = await sendOrUpdateInfoMessage(INFO_CHANNEL_ID, messageId);
+    return message.reply(result.message);
+  }
+});
+
+function buildInfoPayload() {
+  const embed = new EmbedBuilder()
+    .setTitle('ℹ️ Welcome to Steaven Universe!')
+    .setDescription(
+      'Welcome to the official **SteavenGamerYT** community — a place for Linux, tech, gaming, Minecraft, and hanging out with fellow tech enthusiasts!'
+    )
+    .setColor('#0099ff')
+    .addFields(
+      {
+        name: '📌 Getting Started',
+        value:
+          `• Read the server rules in <#${RULES_CHANNEL_ID}>\n` +
+          `• Pick your **Color** & **OS** self-roles in <#${RectonRolesChannelId || '1586773333255655466'}>\n` +
+          '• Want to contribute or help out? Check <#1586773331078549664>'
+      },
+      {
+        name: '💬 Community Channels',
+        value:
+          `• <#${GENERAL_CHANNEL_ID || '1586773355451908100'}> — Main server chat & hangout\n` +
+          '• <#1586773360711307298> — Get help with Linux, Windows, macOS & hardware\n' +
+          '• <#1586773358152917013> — Minecraft discussions & server chat\n' +
+          '• <#1586773362313531644> — Share screenshots, memes, and videos\n' +
+          '• <#1586773363290939455> — Run and test bot commands'
+      },
+      {
+        name: '🎬 Content',
+        value:
+          '• **Uploads & Streams:** <#1586773334950158438> • <#1586773351681097942> • <#1586773350489923664>'
+      },
+      {
+        name: '🤖 Server Bots',
+        value:
+          '• **OMG Everything** — Moderation, reaction roles, utilities & fun commands (use `/help`)\n' +
+          '• **OMG Music** — Music playback in voice channels\n' +
+          '• **OMG AI** — AI assistant\n' +
+          `• Bot status & logs: <#${OMG_BOTS_CHANNEL_ID || '1586773332253089854'}>`
+      },
+      {
+        name: '🛡️ Friendly Role & Support',
+        value:
+          '• Keep chat clean (no swearing or excessive caps) to earn and keep the **Friendly** role.\n' +
+          '• Need assistance? Reach out to a **Helper**, **Moderator**, or **Admin**.'
+      }
+    )
+    .setFooter({
+      text: 'Steaven Universe • Enjoy your stay!'
+    });
+
+  return { embeds: [embed] };
+}
+
+async function sendOrUpdateInfoMessage(channelId = INFO_CHANNEL_ID, messageId) {
+  const channel =
+    client.channels.cache.get(channelId) ||
+    await client.channels.fetch(channelId).catch(() => null);
+
+  if (!channel || !channel.isTextBased()) {
+    return {
+      ok: false,
+      message: `Could not find the info channel (${channelId}). Check INFO_CHANNEL_ID in your .env.`
+    };
+  }
+
+  const payload = buildInfoPayload();
+
+  if (messageId) {
+    try {
+      const existingMessage = await channel.messages.fetch(messageId);
+      await existingMessage.edit(payload);
+      return { ok: true, message: `Info message successfully updated in <#${channel.id}>!` };
+    } catch (error) {
+      return {
+        ok: false,
+        message: 'Could not find a message with that ID in the info channel.'
+      };
+    }
+  }
+
+  try {
+    await channel.send(payload);
+    return { ok: true, message: `Info message successfully sent to <#${channel.id}>!` };
+  } catch (error) {
+    console.error('Failed to send info message:', error);
+    return {
+      ok: false,
+      message: `Failed to send info message to <#${channel.id}>. Make sure the bot has permission to send messages there.`
+    };
+  }
+}
+
+function buildRulesPayload() {
+  const embed = new EmbedBuilder()
+    .setTitle('📜 Steaven Universe — Server Rules')
+    .setDescription(
+      'Welcome to **Steaven Universe**! Please read and follow these rules to keep the community fun, safe, and welcoming for everyone.'
+    )
+    .setColor('#5865F2')
+    .addFields(
+      {
+        name: '1. Be Respectful & Friendly',
+        value: 'Treat all members and staff with respect. Harassment, bullying, hate speech, racism, discrimination, or personal attacks are strictly prohibited.'
+      },
+      {
+        name: '2. No Swearing or Filter Bypassing',
+        value: 'Keep chat clean and family-friendly. Swearing, slurs, or attempting to bypass the filter (leetspeak, spacing, lookalike characters) will delete your message and remove your **Friendly** role until you send 3 clean messages.'
+      },
+      {
+        name: '3. Strictly No NSFW / 18+ Content',
+        value: 'Do not post sexually explicit, adult, gore, or suggestive text, images, videos, links, or profile content anywhere in the server.'
+      },
+      {
+        name: '4. No Spam or Excessive Caps',
+        value: 'Avoid message flooding, mass pings, and shouting in ALL CAPS. Messages with excessive caps are automatically removed and reset your **Friendly** role.'
+      },
+      {
+        name: '5. No Unauthorized Links or Self-Promotion',
+        value: 'Do not post unsolicited ads, server invites, scams, or random links. Only approved technical/media domains (Linux & OS wikis, GitHub, YouTube, etc.) are allowed for regular members.'
+      },
+      {
+        name: '6. Use the Right Channels',
+        value: 'Keep topics in their proper channels (e.g., tech questions in `#tech-support`, media in `#media`, bot commands in `#bot-spam`, and self-roles in `#reacton-roles`).'
+      },
+      {
+        name: '7. No Impersonation, Doxxing, or Malware',
+        value: 'Never impersonate staff or other users, share private/personal information, or distribute malicious links or files.'
+      },
+      {
+        name: '8. Listen to Staff & Follow Discord ToS',
+        value: 'Respect decisions made by Moderators, Admins, and Owners. You must also follow [Discord\'s Terms of Service](https://discord.com/terms) and [Community Guidelines](https://discord.com/guidelines).'
+      }
+    )
+    .setFooter({
+      text: 'Breaking the rules may result in a warning, Quarantine, kick, or ban.'
+    });
+
+  return { embeds: [embed] };
+}
+
+async function sendOrUpdateRulesMessage(channelId = RULES_CHANNEL_ID, messageId) {
+  const channel =
+    client.channels.cache.get(channelId) ||
+    await client.channels.fetch(channelId).catch(() => null);
+
+  if (!channel || !channel.isTextBased()) {
+    return {
+      ok: false,
+      message: `Could not find the rules channel (${channelId}). Check RULES_CHANNEL_ID in your .env.`
+    };
+  }
+
+  const payload = buildRulesPayload();
+
+  if (messageId) {
+    try {
+      const existingMessage = await channel.messages.fetch(messageId);
+      await existingMessage.edit(payload);
+      return { ok: true, message: `Rules message successfully updated in <#${channel.id}>!` };
+    } catch (error) {
+      return {
+        ok: false,
+        message: 'Could not find a message with that ID in the rules channel.'
+      };
+    }
+  }
+
+  try {
+    await channel.send(payload);
+    return { ok: true, message: `Rules message successfully sent to <#${channel.id}>!` };
+  } catch (error) {
+    console.error('Failed to send rules message:', error);
+    return {
+      ok: false,
+      message: `Failed to send rules message to <#${channel.id}>. Make sure the bot has permission to send messages there.`
+    };
+  }
+}
+
+function buildVerificationPayload() {
+  const embed = new EmbedBuilder()
+    .setTitle('✅ Server Verification')
+    .setDescription(
+      'Welcome to the server!\n\n' +
+      'Click the **Verify** button below to verify yourself and gain access to the rest of the server.'
+    )
+    .setColor('#57F287');
+
+  const verifyButton = new ButtonBuilder()
+    .setCustomId(VERIFY_BUTTON_ID)
+    .setLabel('Verify')
+    .setEmoji('✅')
+    .setStyle(ButtonStyle.Success);
+
+  const row = new ActionRowBuilder().addComponents(verifyButton);
+  return { embeds: [embed], components: [row] };
+}
+
+async function sendOrUpdateVerificationMessage(messageId) {
+  const channel =
+    client.channels.cache.get(VERIFY_CHANNEL_ID) ||
+    await client.channels.fetch(VERIFY_CHANNEL_ID).catch(() => null);
+
+  if (!channel || !channel.isTextBased()) {
+    return {
+      ok: false,
+      message: `Could not find the verification channel (${VERIFY_CHANNEL_ID}). Check VERIFY_CHANNEL_ID in your .env.`
+    };
+  }
+
+  const payload = buildVerificationPayload();
+
+  if (messageId) {
+    try {
+      const existingMessage = await channel.messages.fetch(messageId);
+      await existingMessage.edit(payload);
+      return { ok: true, message: `Verification message successfully updated in <#${channel.id}>!` };
+    } catch (error) {
+      return {
+        ok: false,
+        message: "Could not find a message with that ID in the verification channel."
+      };
+    }
+  }
+
+  try {
+    await channel.send(payload);
+    return { ok: true, message: `Verification message successfully sent to <#${channel.id}>!` };
+  } catch (error) {
+    console.error('Failed to send verification message:', error);
+    return {
+      ok: false,
+      message: `Failed to send verification message to <#${channel.id}>. Make sure the bot has permission to send messages there.`
+    };
+  }
+}
+
+async function getMemberRole(guild) {
+  if (!guild) return null;
+  if (ROLE_MEMBER_ID) {
+    const cachedRole = guild.roles.cache.get(ROLE_MEMBER_ID);
+    if (cachedRole) return cachedRole;
+    try {
+      const fetchedRole = await guild.roles.fetch(ROLE_MEMBER_ID);
+      if (fetchedRole) return fetchedRole;
+    } catch (_) { }
+  }
+
+  let role = guild.roles.cache.find(r => r.name.toLowerCase() === 'member');
+  if (!role) {
+    try {
+      const fetchedRoles = await guild.roles.fetch();
+      if (fetchedRoles) {
+        role = fetchedRoles.find(r => r.name.toLowerCase() === 'member');
+      }
+    } catch (_) { }
+  }
+  return role || null;
+}
+
+// Handle verification button clicks
+client.on('interactionCreate', async (interaction) => {
+  if (!interaction.isButton()) return;
+  if (interaction.customId !== VERIFY_BUTTON_ID) return;
+  if (!interaction.guild) return;
+
+  const member =
+    interaction.member && interaction.member.roles?.cache
+      ? interaction.member
+      : await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
+
+  if (!member) {
+    return interaction.reply({
+      content: 'Could not find your server membership. Please try again.',
+      flags: MessageFlags.Ephemeral
+    });
+  }
+
+  const memberRole = await getMemberRole(interaction.guild);
+  if (!memberRole) {
+    return interaction.reply({
+      content: 'Verification role is not configured properly. Please contact an admin.',
+      flags: MessageFlags.Ephemeral
+    });
+  }
+
+  if (member.roles.cache.has(memberRole.id)) {
+    return interaction.reply({
+      content: 'You are already verified!',
+      flags: MessageFlags.Ephemeral
+    });
+  }
+
+  try {
+    await member.roles.add(memberRole, 'Verified via verification button');
+    return interaction.reply({
+      content: '✅ You have been verified and given the Member role! Welcome to the server.',
+      flags: MessageFlags.Ephemeral
+    });
+  } catch (error) {
+    console.error(`Failed to assign Member role (${memberRole.name}) to ${member.user?.tag || member.id}:`, error);
+    const botMember = interaction.guild.members.me;
+    if (botMember && botMember.roles.highest.position <= memberRole.position) {
+      console.error(`[ROLE HIERARCHY ERROR] The bot's highest role (${botMember.roles.highest.name}) is lower than or equal to Member role (${memberRole.name}). Please move the bot's role above "${memberRole.name}" in Server Settings > Roles.`);
+    }
+    return interaction.reply({
+      content: 'I could not verify you due to a permissions issue. Please contact an admin.',
+      flags: MessageFlags.Ephemeral
+    });
   }
 });
 

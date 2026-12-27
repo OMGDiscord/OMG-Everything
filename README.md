@@ -50,7 +50,7 @@
   - **Anti-Excessive-Caps**: Deletes shout messages containing over 70% capital letters and temporarily revokes the Friendly role.
   - **Channel Chat Guard**: Automatically scrubs unauthorized messages from restricted channels (such as `general-no-chat`) and reposts them cleanly.
 - **🎨 Reaction Roles**:
-  - **13 Color Roles**: Forest Green, Lime Green, Blood Red, Pikachu, Shroom Pink, Pastel Purple, Joker Purple, Gawdy Yellow, Bright White, Dark Black, Magenta, Good Blue, Royal Blue.
+  - **17 Color Roles**: Forest Green, Lime Green, Blood Red, Pikachu, Shroom Pink, Pastel Purple, Joker Purple, Gawdy Yellow, Bright White, Dark Black, Magenta, Good Blue, Royal Blue, Ocean Teal, Neon Brown, Disgusting Brown, Vexbolts Violet.
   - **13 OS Roles**: Windows, Linux (Other), Arch, Debian, macOS, Void, Fedora, Gentoo, SteavenLinux, RedHat, OpenSUSE, NixOS, BSD.
   - Dynamic setup commands (`/setupcolors` and `/setuposes`) with support for updating existing message IDs without reposting.
 - **📜 Server Audit Logs (`modlogs`)**:
@@ -349,9 +349,13 @@ Create a `.env` file in the root directory based on `.env.example`:
 | `WELCOME_CHANNEL_ID` | Channel ID for welcome messages | `#welcome` |
 | `LEAVE_CHANNEL_ID` | Channel ID for goodbye messages | `#goodbyes` |
 | `RECTON_ROLES_CHANNEL_ID` | Channel ID where reaction role menus reside | `#roles` or `#reaction-roles` |
+| `VERIFY_CHANNEL_ID` | Channel ID where the verification panel is posted | `#verify-here` |
+| `RULES_CHANNEL_ID` | Channel ID where the server rules are posted | `#📜rules` |
+| `INFO_CHANNEL_ID` | Channel ID where the server info embed is posted | `#info` |
 | `DISCORD_SRV_BOT_ID` | User ID of DiscordSRV bot (if used) | Ignores channel edit spam from Minecraft bridge |
 | `ROLE_FRIENDLY_ID` | Role ID for server "Friendly" members | Automatically removed during swear or caps probation |
-| `ROLE_FOREST_GREEN_ID` ... `ROLE_ROYAL_BLUE_ID` | 13 Role IDs for Color self-roles | Created in Server Settings > Roles |
+| `ROLE_MEMBER_ID` | Role ID granted when a user clicks Verify | Unlocks access to the server |
+| `ROLE_FOREST_GREEN_ID` ... `ROLE_VEXBOLTS_VIOLET_ID` | 17 Role IDs for Color self-roles | Created in Server Settings > Roles |
 | `ROLE_WINDOWS_ID` ... `ROLE_BSD_ID` | 13 Role IDs for OS self-roles | Created in Server Settings > Roles |
 
 > **Tip**: To copy IDs, enable Developer Mode in Discord (`Settings` > `Advanced` > `Developer Mode`), then right-click any channel, user, or role and click **Copy ID**.
@@ -398,6 +402,9 @@ Once your bot is running and invited to your server:
 | `/nicknameremove` | `Manage Nicknames` | Resets custom nicknames for all members across the server |
 | `/setupcolors [msg_id]` | `Administrator` | Sends or updates the color reaction role menu |
 | `/setuposes [msg_id]` | `Administrator` | Sends or updates the OS reaction role menu |
+| `/setupverify [msg_id]` | `Administrator` | Sends or updates the verification panel in `#verify-here` |
+| `/sendrules [msg_id]` | `Administrator` | Sends or updates the server rules embed in `#📜rules` |
+| `/sendinfo [msg_id]` | `Administrator` | Sends or updates the server info embed in `#info` |
 
 ---
 
