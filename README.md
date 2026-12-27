@@ -386,25 +386,28 @@ Once your bot is running and invited to your server:
 | Command | Type | Description |
 |---|---|---|
 | `/help` | Slash | Displays the general list of bot commands |
-| `/ping` | Slash & Prefix | Measures and returns bot latency in milliseconds |
-| `/userinfo [target]` | Slash & Prefix | Shows account creation date, avatar, and user ID |
-| `/meme` | Slash & Prefix | Pulls and embeds a random meme from Reddit |
-| `/upload` | Slash & Prefix | Plays/sends the Enderman secret song (`d.mp3`) |
-| `/reasons-why-to-never-upgrade-to-windows-11` | Slash & Prefix | Posts a satirical breakdown of Windows 11 upgrade reasons |
+| `/ping` | Slash | Measures and returns bot latency in milliseconds |
+| `/hello` | Slash | Replies with `Hello, World!` |
+| `/userinfo [target]` | Slash | Shows account creation date, avatar, and user ID |
+| `/joke` | Slash | Tells a random joke |
+| `/meme` | Slash | Pulls and embeds a random meme from Reddit |
+| `/enderman` | Slash | Plays/sends the Enderman secret song (`d.mp3`) |
+| `/upload` | Slash | Plays/sends the Enderman secret song (`d.mp3`) |
+| `/never-upgrade-to-windows-11` | Slash | Posts a satirical breakdown of Windows 11 upgrade reasons |
 | `@someone` | Text trigger | Mentions a random server member safely without role pings |
 
 ### Admin & Staff Commands
 
-| Command | Required Permission | Description |
-|---|---|---|
-| `/adminhelp` | Everyone | Displays the list of administrative commands |
-| `/clear <1-99>` | `Administrator` | Bulk deletes between 1 and 99 messages in the channel |
-| `/nicknameremove` | `Manage Nicknames` | Resets custom nicknames for all members across the server |
-| `/setupcolors [msg_id]` | `Administrator` | Sends or updates the color reaction role menu |
-| `/setuposes [msg_id]` | `Administrator` | Sends or updates the OS reaction role menu |
-| `/setupverify [msg_id]` | `Administrator` | Sends or updates the verification panel in `#verify-here` |
-| `/sendrules [msg_id]` | `Administrator` | Sends or updates the server rules embed in `#📜rules` |
-| `/sendinfo [msg_id]` | `Administrator` | Sends or updates the server info embed in `#info` |
+| Command | Type | Required Permission | Description |
+|---|---|---|---|
+| `/adminhelp` | Slash | Everyone | Displays the list of administrative commands |
+| `/clear <amount>` | Slash | `Administrator` | Bulk deletes between 1 and 99 messages in the channel |
+| `/nicknameremove` | Slash | `Manage Nicknames` | Resets custom nicknames for all members across the server |
+| `/setupcolors [message_id]` | Slash | `Administrator` | Sends or updates the color reaction role menu |
+| `/setuposes [message_id]` | Slash | `Administrator` | Sends or updates the OS reaction role menu |
+| `/setupverify [message_id]` | Slash | `Administrator` | Sends or updates the verification panel in `#verify-here` |
+| `/sendrules [channel] [message_id]` | Slash | `Administrator` | Sends or updates the server rules embed in `#📜rules` |
+| `/sendinfo [channel] [message_id]` | Slash | `Administrator` | Sends or updates the server info embed in `#info` |
 
 ---
 

@@ -63,47 +63,102 @@ client.on('clientReady', () => {
   }
 });
 
-client.once('clientReady', async () => {
-  try {
-    // wait for bot to be logged in
-    await client.application?.fetch();
-
-    // create the /ping command
-    await client.application?.commands.create({
-      name: 'ping',
-      description: 'Ping the bot to check if it is online.',
-    });
-
-    // create the /userinfo command
-    await client.application?.commands.create({
-      name: 'userinfo',
-      description: 'Displays information about the user or a mentioned user',
-      options: [
-        {
-          name: 'target',
-          type: ApplicationCommandOptionType.User,
-          description: 'Select a user to display information about',
-          required: false,
-        },
-      ],
-    });
-    console.log('Bot is ready!')
-  } catch (error) {
-    console.error(error);
-  }
-  await client.application?.commands.create({
+const SLASH_COMMANDS = [
+  {
     name: 'help',
     description: 'Displays list of commands.',
-  });
-  await client.application?.commands.create({
+  },
+  {
     name: 'adminhelp',
     description: 'Displays list of Admin commands.',
-  });
-  await client.application?.commands.create({
+  },
+  {
+    name: 'ping',
+    description: 'Ping the bot to check if it is online.',
+  },
+  {
+    name: 'userinfo',
+    description: 'Displays information about the user or a mentioned user.',
+    options: [
+      {
+        name: 'target',
+        type: ApplicationCommandOptionType.User,
+        description: 'Select a user to display information about',
+        required: false,
+      },
+    ],
+  },
+  {
     name: 'joke',
     description: 'Tells a random joke.',
-  });
-  await client.application?.commands.create({
+  },
+  {
+    name: 'hello',
+    description: 'Says Hello, World!',
+  },
+  {
+    name: 'meme',
+    description: 'Displays a random meme from the meme API.',
+  },
+  {
+    name: 'enderman',
+    description: 'Uploads Enderman secret song.',
+  },
+  {
+    name: 'upload',
+    description: 'Uploads a secret file.',
+  },
+  {
+    name: 'never-upgrade-to-windows-11',
+    description: 'Gives a random reason why to never upgrade to Windows 11.',
+  },
+  {
+    name: 'clear',
+    description: 'Deletes 1 to 99 messages from the current channel.',
+    defaultMemberPermissions: PermissionsBitField.Flags.Administrator,
+    options: [
+      {
+        name: 'amount',
+        type: ApplicationCommandOptionType.Integer,
+        description: 'Number of messages to delete (1 - 99)',
+        required: true,
+        minValue: 1,
+        maxValue: 99,
+      },
+    ],
+  },
+  {
+    name: 'nicknameremove',
+    description: 'Removes the nickname from all members.',
+    defaultMemberPermissions: PermissionsBitField.Flags.ManageNicknames,
+  },
+  {
+    name: 'setupcolors',
+    description: 'Sends or updates the color reaction roles menu.',
+    defaultMemberPermissions: PermissionsBitField.Flags.Administrator,
+    options: [
+      {
+        name: 'message_id',
+        type: ApplicationCommandOptionType.String,
+        description: 'Optional existing message ID to edit instead of sending a new one',
+        required: false,
+      },
+    ],
+  },
+  {
+    name: 'setuposes',
+    description: 'Sends or updates the OS reaction roles menu.',
+    defaultMemberPermissions: PermissionsBitField.Flags.Administrator,
+    options: [
+      {
+        name: 'message_id',
+        type: ApplicationCommandOptionType.String,
+        description: 'Optional existing message ID to edit instead of sending a new one',
+        required: false,
+      },
+    ],
+  },
+  {
     name: 'setupverify',
     description: 'Sends or updates the verification message in the verify channel.',
     defaultMemberPermissions: PermissionsBitField.Flags.Administrator,
@@ -115,8 +170,8 @@ client.once('clientReady', async () => {
         required: false,
       },
     ],
-  });
-  await client.application?.commands.create({
+  },
+  {
     name: 'sendrules',
     description: 'Sends or updates the server rules message in the rules channel.',
     defaultMemberPermissions: PermissionsBitField.Flags.Administrator,
@@ -134,8 +189,8 @@ client.once('clientReady', async () => {
         required: false,
       },
     ],
-  });
-  await client.application?.commands.create({
+  },
+  {
     name: 'sendinfo',
     description: 'Sends or updates the server info message in the info channel.',
     defaultMemberPermissions: PermissionsBitField.Flags.Administrator,
@@ -153,15 +208,42 @@ client.once('clientReady', async () => {
         required: false,
       },
     ],
-  });
+  },
+];
+
+client.once('clientReady', async () => {
+  try {
+    // wait for bot to be logged in
+    await client.application?.fetch();
+
+    // Clear global commands so there are no duplicates, then register per-guild for instant updates
+    await client.application?.commands.set([]);
+    const guilds = await client.guilds.fetch();
+    for (const oauthGuild of guilds.values()) {
+      const guild = await oauthGuild.fetch();
+      await guild.commands.set(SLASH_COMMANDS);
+      console.log(`Registered ${SLASH_COMMANDS.length} slash commands in guild: ${guild.name} (${guild.id})`);
+    }
+    console.log('Bot is ready!');
+  } catch (error) {
+    console.error('Failed to register slash commands:', error);
+  }
+});
+
+client.on('guildCreate', async (guild) => {
+  try {
+    await guild.commands.set(SLASH_COMMANDS);
+    console.log(`Registered ${SLASH_COMMANDS.length} slash commands in new guild: ${guild.name} (${guild.id})`);
+  } catch (error) {
+    console.error(`Failed to register slash commands in guild ${guild.id}:`, error);
+  }
 });
 
 // listen for command interactions
 client.on('interactionCreate', async interaction => {
   if (!interaction.isChatInputCommand()) return;
-  const { SlashCommandBuilder } = require('@discordjs/builders');
-  const { MessageEmbed } = require('discord.js');
-  const { commandName, options } = interaction;
+
+  try {
 
   if (interaction.commandName === 'help') {
     const embed = new EmbedBuilder()
@@ -171,21 +253,18 @@ client.on('interactionCreate', async interaction => {
       .addFields(
         { name: '/help', value: 'Displays this list of commands' },
         { name: '/ping', value: 'Pings the bot to check if it is working' },
+        { name: '/hello', value: 'Says Hello, World!' },
         { name: '/userinfo', value: 'To see Your or A user Info' },
         { name: '/meme', value: 'Displays a random meme from meme api' },
+        { name: '/enderman', value: 'Uploads Enderman secret song' },
         { name: '/upload', value: 'Uploads a secrect File' },
-        { name: '/reasons-why-to-never-upgrade-to-windows-11', value: 'Bad but pepole asked for it' },
+        { name: '/never-upgrade-to-windows-11', value: 'Bad but pepole asked for it' },
         { name: '/joke', value: 'Tells a random joke' },
-
-        // Add more command fields here if needed
       );
 
-    // Reply to the interaction with the embed
-    interaction.reply({ embeds: [embed] });
+    return interaction.reply({ embeds: [embed] });
   }
-  if (interaction.commandName === 'joke') {
-    await interaction.reply(getRandomJoke());
-  }
+
   if (interaction.commandName === 'adminhelp') {
     const embed = new EmbedBuilder()
       .setColor('#0099ff')
@@ -195,29 +274,33 @@ client.on('interactionCreate', async interaction => {
         { name: '/adminhelp', value: 'Displays this list of commands' },
         { name: '/clear', value: 'To clear the chat from 1 - 99 messages' },
         { name: '/nicknameremove', value: 'Removes the nickname from all members' },
-        { name: '/setupcolors', value: 'Sends the color reaction roles menu' },
-        { name: '/setuposes', value: 'Sends the OS reaction roles menu' },
-        { name: '/setupverify', value: 'Sends the verification message in #verify-here' },
+        { name: '/setupcolors', value: 'Sends or updates the color reaction roles menu' },
+        { name: '/setuposes', value: 'Sends or updates the OS reaction roles menu' },
+        { name: '/setupverify', value: 'Sends or updates the verification message in #verify-here' },
         { name: '/sendrules', value: 'Sends or updates the server rules in #📜rules' },
         { name: '/sendinfo', value: 'Sends or updates the server info in #info' },
-
-        // Add more command fields here if needed
       );
 
-    // Reply to the interaction with the embed
-    interaction.reply({ embeds: [embed] });
+    return interaction.reply({ embeds: [embed] });
   }
+
   if (interaction.commandName === 'joke') {
-    await interaction.reply(getRandomJoke());
+    return interaction.reply(getRandomJoke());
   }
+
+  if (interaction.commandName === 'hello') {
+    return interaction.reply('Hello, World!');
+  }
+
   if (interaction.commandName === 'ping') {
     const startTime = Date.now();
-    await interaction.reply({ content: 'Pinging...', fetchReply: true });
+    await interaction.reply('Pinging...');
     const endTime = Date.now();
-    await interaction.editReply(`Pong! Latency is ${endTime - startTime}ms.`);
+    return interaction.editReply(`Pong! Latency is ${endTime - startTime}ms.`);
   }
+
   if (interaction.commandName === 'userinfo') {
-    const user = interaction.options.getUser('target') || interaction.member.user;
+    const user = interaction.options.getUser('target') || interaction.user;
     const avatarURL = user.displayAvatarURL();
     const createdAt = new Date(user.createdAt);
 
@@ -227,12 +310,65 @@ client.on('interactionCreate', async interaction => {
       response = `<@${user.id}>'s information:\n${response}`;
     }
 
-    await interaction.reply(response);
+    return interaction.reply(response);
   }
+
+  if (interaction.commandName === 'enderman' || interaction.commandName === 'upload') {
+    await interaction.deferReply();
+    return interaction.editReply({
+      content: 'Here is enderman Secrect Song.',
+      files: [path.join(__dirname, 'd.mp3')]
+    });
+  }
+
+  if (interaction.commandName === 'meme') {
+    await interaction.deferReply();
+    const axios = require('axios');
+    try {
+      const response = await axios.get('https://meme-api.com/gimme/memes', { timeout: 8000 });
+      const meme = response.data;
+      const embed = new EmbedBuilder()
+        .setTitle((meme.title || 'Meme').slice(0, 256))
+        .setURL(meme.postLink)
+        .setColor('Random')
+        .setImage(meme.url)
+        .setFooter({ text: `👍 ${meme.ups}` });
+
+      return interaction.editReply({ embeds: [embed] });
+    } catch (error) {
+      console.error('Failed to fetch meme:', error);
+      return interaction.editReply('Could not fetch a meme right now. Please try again later.');
+    }
+  }
+
+  if (interaction.commandName === 'never-upgrade-to-windows-11') {
+    const randomIndex = Math.floor(Math.random() * WINDOWS_11_REASONS.length);
+    return interaction.reply(`Here's a reason not to upgrade to Windows 11: ${WINDOWS_11_REASONS[randomIndex]}`);
+  }
+
+  if (interaction.commandName === 'clear') {
+    if (!interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator)) {
+      return interaction.reply({ content: 'You do not have permission to use this command.', flags: MessageFlags.Ephemeral });
+    }
+
+    const amount = interaction.options.getInteger('amount', true);
+    if (!interaction.channel?.isTextBased() || typeof interaction.channel.bulkDelete !== 'function') {
+      return interaction.reply({ content: 'This command can only be used in a server text channel.', flags: MessageFlags.Ephemeral });
+    }
+
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    try {
+      const deleted = await interaction.channel.bulkDelete(amount, true);
+      return interaction.editReply(`Deleted ${deleted.size} message(s).`);
+    } catch (error) {
+      return interaction.editReply(`Something went wrong: ${error.message}`);
+    }
+  }
+
   // Nickname removeable for all pepole
   if (interaction.commandName === 'nicknameremove') {
-    if (!interaction.memberPermissions.has('MANAGE_NICKNAMES')) {
-      return interaction.reply({ content: 'You do not have permission to use this command.', ephemeral: true });
+    if (!interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageNicknames)) {
+      return interaction.reply({ content: 'You do not have permission to use this command.', flags: MessageFlags.Ephemeral });
     }
 
     await interaction.deferReply();
@@ -252,7 +388,29 @@ client.on('interactionCreate', async interaction => {
       }
     }
 
-    await interaction.editReply(`Removed ${removed} nickname(s). Failed for ${failed} member(s).`);
+    return interaction.editReply(`Removed ${removed} nickname(s). Failed for ${failed} member(s).`);
+  }
+
+  if (interaction.commandName === 'setupcolors') {
+    if (!interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator)) {
+      return interaction.reply({ content: 'You do not have permission to use this command.', flags: MessageFlags.Ephemeral });
+    }
+
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const messageId = interaction.options.getString('message_id');
+    const result = await sendOrUpdateColorsMessage(messageId);
+    return interaction.editReply(result.message);
+  }
+
+  if (interaction.commandName === 'setuposes') {
+    if (!interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator)) {
+      return interaction.reply({ content: 'You do not have permission to use this command.', flags: MessageFlags.Ephemeral });
+    }
+
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const messageId = interaction.options.getString('message_id');
+    const result = await sendOrUpdateOsesMessage(messageId);
+    return interaction.editReply(result.message);
   }
 
   if (interaction.commandName === 'setupverify') {
@@ -260,9 +418,10 @@ client.on('interactionCreate', async interaction => {
       return interaction.reply({ content: 'You do not have permission to use this command.', flags: MessageFlags.Ephemeral });
     }
 
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const messageId = interaction.options.getString('message_id');
     const result = await sendOrUpdateVerificationMessage(messageId);
-    return interaction.reply({ content: result.message, flags: MessageFlags.Ephemeral });
+    return interaction.editReply(result.message);
   }
 
   if (interaction.commandName === 'sendrules') {
@@ -270,10 +429,11 @@ client.on('interactionCreate', async interaction => {
       return interaction.reply({ content: 'You do not have permission to use this command.', flags: MessageFlags.Ephemeral });
     }
 
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const targetChannel = interaction.options.getChannel('channel');
     const messageId = interaction.options.getString('message_id');
     const result = await sendOrUpdateRulesMessage(targetChannel?.id || RULES_CHANNEL_ID, messageId);
-    return interaction.reply({ content: result.message, flags: MessageFlags.Ephemeral });
+    return interaction.editReply(result.message);
   }
 
   if (interaction.commandName === 'sendinfo') {
@@ -281,100 +441,20 @@ client.on('interactionCreate', async interaction => {
       return interaction.reply({ content: 'You do not have permission to use this command.', flags: MessageFlags.Ephemeral });
     }
 
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const targetChannel = interaction.options.getChannel('channel');
     const messageId = interaction.options.getString('message_id');
     const result = await sendOrUpdateInfoMessage(targetChannel?.id || INFO_CHANNEL_ID, messageId);
-    return interaction.reply({ content: result.message, flags: MessageFlags.Ephemeral });
+    return interaction.editReply(result.message);
   }
-});
-
-
-const prefix = "/";
-
-client.on("messageCreate", (message) => {
-  if (!message.content.startsWith(prefix) || message.author.bot) return;
-
-  const args = message.content.slice(prefix.length).trim().split(/ +/);
-  const command = args.shift().toLowerCase();
-
-  if (command === "hello") {
-    message.channel.send("Hello, World!");
-  }
-  if (command === 'enderman') {
-    message.channel.send('Here is enderman Secrect Song.');
-    message.channel.send({
-      files: ['./d.mp3']
-    });
-  }
-  if (command === 'userinfo') {
-    if (message.mentions.users.first()) {
-      const taggedUser = message.mentions.users.first();
-      const avatarURL = taggedUser.displayAvatarURL();
-      const createdAt = new Date(taggedUser.createdAt);
-
-      message.reply(`Username: ${taggedUser.username}\nID: ${taggedUser.id}\nAvatar: ${avatarURL}\nAccount created on: ${createdAt}`);
+  } catch (error) {
+    console.error(`Error handling /${interaction.commandName}:`, error);
+    const errorMsg = 'Something went wrong while running this command.';
+    if (interaction.deferred || interaction.replied) {
+      await interaction.editReply(errorMsg).catch(() => { });
     } else {
-      const avatarURL = message.author.displayAvatarURL();
-      const createdAt = new Date(message.author.createdAt);
-
-      message.reply(`Your username: ${message.author.username}\nYour ID: ${message.author.id}\nYour avatar: ${avatarURL}\nAccount created on: ${createdAt}`);
+      await interaction.reply({ content: errorMsg, flags: MessageFlags.Ephemeral }).catch(() => { });
     }
-  }
-  if (command === 'ping') {
-    const startTime = Date.now();
-    message.channel.send('Pinging...')
-      .then((msg) => {
-        const endTime = Date.now();
-        msg.edit(`Pong! Latency is ${endTime - startTime}ms`);
-      })
-      .catch(console.error);
-  }
-  if (command === 'clear') {
-    if (!message.member.permissions.has(PermissionsBitField.Flags.Administrator)) {
-      return message.reply('You do not have permission to use this command.');
-    }
-
-    const deleteCount = parseInt(args[0], 10) + 1;
-
-    if (!deleteCount || deleteCount < 2 || deleteCount > 100) {
-      return message.reply('Please enter a number between 1 and 99 for the number of messages to delete');
-    }
-
-    message.channel.bulkDelete(deleteCount, true)
-      .then(deleted => console.log(`Deleted ${deleted.size} messages.`))
-      .catch(err => message.reply(`Something went wrong: ${err}`));
-  }
-  if (command === "meme") {
-    const axios = require('axios');
-    const Discord = require('discord.js');
-    const embed = new EmbedBuilder();
-
-    axios.get('https://meme-api.com/gimme/memes')
-      .then(response => {
-        const meme = response.data;
-
-        const memeUrl = meme.postLink;
-        const memeImage = meme.url;
-        const memeTitle = meme.title;
-        const memeUpvotes = meme.ups;
-
-        embed.setTitle(memeTitle);
-        embed.setURL(memeUrl);
-        embed.setColor('Random');
-        embed.setImage(memeImage);
-        embed.setFooter({
-          text: `👍 ${memeUpvotes}`
-        });
-
-        message.channel.send({ embeds: [embed] });
-      })
-      .catch(console.error);
-  }
-  if (command === 'upload') {
-    message.channel.send('Here is enderman Secrect Song.');
-    message.channel.send({
-      files: ['./d.mp3']
-    });
   }
 });
 
@@ -727,35 +807,6 @@ client.on('messageCreate', async message => {
   }
 });
 
-// nickname remove for all pepole
-client.on('messageCreate', async (message) => {
-  if (message.author.bot || !message.guild) return;
-  if (message.content.toLowerCase() !== '/nicknameremove') return;
-
-  if (!message.member.permissions.has('MANAGE_NICKNAMES')) {
-    return message.reply('You do not have permission to use this command.');
-  }
-
-  const status = await message.reply('Removing nicknames, please wait...');
-
-  const members = await message.guild.members.fetch();
-  let removed = 0;
-  let failed = 0;
-
-  for (const member of members.values()) {
-    if (!member.nickname) continue; // no nickname, skip
-
-    try {
-      await member.setNickname(null, `Nickname reset by ${message.author.tag}`);
-      removed++;
-    } catch (error) {
-      failed++; // server owner or someone above the bot's role
-    }
-  }
-
-  await status.edit(`Removed ${removed} nickname(s). Failed for ${failed} member(s).`);
-});
-
 client.on('guildMemberAdd', (member) => {
   const guild = member.guild;
   const modLogChannel = guild.channels.cache.find(channel => channel.name === 'modlogs');
@@ -971,9 +1022,7 @@ client.on('messageCreate', async (message) => {
 });
 
 
-client.on('messageCreate', message => {
-  if (message.content.startsWith('/reasons-why-to-never-upgrade-to-windows-11')) {
-    const reasons = [
+const WINDOWS_11_REASONS = [
       'Not all programs and hardware are compatible with Windows 11.',
       'Windows 10 already works well for most users and is still supported until 2032.',
       'Windows 11 requires higher system requirements, which may not be affordable or feasible for some users.',
@@ -1201,14 +1250,6 @@ client.on('messageCreate', message => {
       'Offline fixes limited.',
       'System feels less “lightweight” overall.'
     ];
-    // Choose a random reason from the array
-    const randomIndex = Math.floor(Math.random() * reasons.length);
-    const randomReason = reasons[randomIndex];
-
-    // Send the random reason as a message
-    message.channel.send(`Here's a reason not to upgrade to Windows 11: ${randomReason}`);
-  }
-});
 client.on('messageCreate', message => {
   if (message.author.bot) return;
   const botMention = `<@${message.client.user.id}>`;
@@ -1502,141 +1543,127 @@ const osRoles = {
   '😈': process.env.ROLE_BSD_ID,
 };
 
-// 1. Command to send or update the reaction menus
-client.on('messageCreate', async (message) => {
-  if (message.author.bot) return;
+async function sendOrUpdateColorsMessage(messageId) {
+  const channel =
+    client.channels.cache.get(RectonRolesChannelId) ||
+    await client.channels.fetch(RectonRolesChannelId).catch(() => null);
 
-  // Split the message to check for a Message ID argument
-  const args = message.content.trim().split(/ +/);
-  const command = args.shift().toLowerCase();
+  if (!channel || !channel.isTextBased()) {
+    return { ok: false, message: 'Could not find the reaction roles channel. Check RECTON_ROLES_CHANNEL_ID in your .env.' };
+  }
 
-  // Type "/setupcolors" to send a new menu, or "/setupcolors [Message_ID]" to update an existing one
-  if (command === '/setupcolors' && message.member.permissions.has(PermissionsBitField.Flags.Administrator)) {
-    const channel = client.channels.cache.get(RectonRolesChannelId);
+  const embed = new EmbedBuilder()
+    .setTitle('🎨 Choose Your Color')
+    .setDescription(
+      'React to this message to get a color role!\n\n' +
+      '🌲 - Forest Green\n' +
+      '🍏 - Lime Green\n' +
+      '🩸 - Blood Red\n' +
+      '⚡ - Pikachu color\n' +
+      '🌸 - Shroom Pink\n' +
+      '🔮 - Pastel Purple\n' +
+      '🃏 - Joker Purple\n' +
+      '🧀 - Gawdy Yellow\n' +
+      '⚪ - Bright White\n' +
+      '⚫ - Dark Black\n' +
+      '🌺 - Probably Magenta\n' +
+      '💙 - Good Blue\n' +
+      '💎 - Royal Blue\n' +
+      '🌊 - Ocean Teal\n' +
+      '🍊 - Neon Brown\n' +
+      '💩 - Disgusting Brown\n' +
+      '🍇 - Vexbolts Violet'
+    )
+    .setColor('#0099ff');
 
-    if (!channel) {
-      return message.reply("Could not find the reaction roles channel. Check your .env ID.");
+  let reactionMessage;
+  let statusMessage;
+
+  if (messageId) {
+    try {
+      reactionMessage = await channel.messages.fetch(messageId);
+      await reactionMessage.edit({ embeds: [embed] });
+      statusMessage = `Color reaction message successfully updated in <#${channel.id}>!`;
+    } catch (error) {
+      return { ok: false, message: "Could not find a message with that ID. Make sure it's in the reaction roles channel." };
     }
-
-    const embed = new EmbedBuilder()
-      .setTitle("🎨 Choose Your Color")
-      .setDescription(
-        "React to this message to get a color role!\n\n" +
-        "🌲 - Forest Green\n" +
-        "🍏 - Lime Green\n" +
-        "🩸 - Blood Red\n" +
-        "⚡ - Pikachu color\n" +
-        "🌸 - Shroom Pink\n" +
-        "🔮 - Pastel Purple\n" +
-        "🃏 - Joker Purple\n" +
-        "🧀 - Gawdy Yellow\n" +
-        "⚪ - Bright White\n" +
-        "⚫ - Dark Black\n" +
-        "🌺 - Probably Magenta\n" +
-        "💙 - Good Blue\n" +
-        "💎 - Royal Blue\n" +
-        "🌊 - Ocean Teal\n" +
-        "🍊 - Neon Brown\n" +
-        "💩 - Disgusting Brown\n" +
-        "🍇 - Vexbolts Violet"
-      )
-      .setColor('#0099ff');
-
-    const messageId = args[0];
-    let reactionMessage;
-
-    if (messageId) {
-      try {
-        reactionMessage = await channel.messages.fetch(messageId);
-        await reactionMessage.edit({ embeds: [embed] });
-        message.reply("Color reaction message successfully updated!");
-      } catch (error) {
-        return message.reply("Could not find a message with that ID. Make sure it's in the correct channel.");
-      }
-    } else {
+  } else {
+    try {
       reactionMessage = await channel.send({ embeds: [embed] });
-      message.reply("Color reaction message successfully sent to the channel!");
-    }
-
-    // Add the reactions to the message (it will skip ones that are already there)
-    const emojis = ['🌲', '🍏', '🩸', '⚡', '🌸', '🔮', '🃏', '🧀', '⚪', '⚫', '🌺', '💙', '💎', '🌊', '🍊', '💩', '🍇'];
-    for (const emoji of emojis) {
-      await reactionMessage.react(emoji).catch(() => { });
+      statusMessage = `Color reaction message successfully sent to <#${channel.id}>!`;
+    } catch (error) {
+      console.error('Failed to send color reaction message:', error);
+      return { ok: false, message: `Failed to send color reaction message to <#${channel.id}>.` };
     }
   }
 
-  // Type "/setuposes" to send a new menu, or "/setuposes [Message_ID]" to update an existing one
-  if (command === '/setuposes' && message.member.permissions.has(PermissionsBitField.Flags.Administrator)) {
-    const channel = client.channels.cache.get(RectonRolesChannelId);
+  // Add the reactions to the message (it will skip ones that are already there)
+  const emojis = ['🌲', '🍏', '🩸', '⚡', '🌸', '🔮', '🃏', '🧀', '⚪', '⚫', '🌺', '💙', '💎', '🌊', '🍊', '💩', '🍇'];
+  for (const emoji of emojis) {
+    await reactionMessage.react(emoji).catch(() => { });
+  }
 
-    if (!channel) {
-      return message.reply("Could not find the reaction roles channel. Check your .env ID.");
+  return { ok: true, message: statusMessage };
+}
+
+async function sendOrUpdateOsesMessage(messageId) {
+  const channel =
+    client.channels.cache.get(RectonRolesChannelId) ||
+    await client.channels.fetch(RectonRolesChannelId).catch(() => null);
+
+  if (!channel || !channel.isTextBased()) {
+    return { ok: false, message: 'Could not find the reaction roles channel. Check RECTON_ROLES_CHANNEL_ID in your .env.' };
+  }
+
+  const embed = new EmbedBuilder()
+    .setTitle('💻 Choose Your OS')
+    .setDescription(
+      'React to this message to get an OS role!\n\n' +
+      '🪟 - Windows\n' +
+      '🐧 - Other Linux\n' +
+      '🔼 - Arch\n' +
+      '🌀 - Debian\n' +
+      '🍎 - Mac OS\n' +
+      '🕳️ - Void\n' +
+      '🎩 - Fedora\n' +
+      '🟣 - Gentoo\n' +
+      '👑 - SteavenLinux\n' +
+      '⛑️ - RedHat\n' +
+      '🦎 - OpenSUSE\n' +
+      '❄️ - NixOS\n' +
+      '😈 - BSD'
+    )
+    .setColor('#0099ff');
+
+  let reactionMessage;
+  let statusMessage;
+
+  if (messageId) {
+    try {
+      reactionMessage = await channel.messages.fetch(messageId);
+      await reactionMessage.edit({ embeds: [embed] });
+      statusMessage = `OS reaction message successfully updated in <#${channel.id}>!`;
+    } catch (error) {
+      return { ok: false, message: "Could not find a message with that ID. Make sure it's in the reaction roles channel." };
     }
-
-    const embed = new EmbedBuilder()
-      .setTitle("💻 Choose Your OS")
-      .setDescription(
-        "React to this message to get an OS role!\n\n" +
-        "🪟 - Windows\n" +
-        "🐧 - Other Linux\n" +
-        "🔼 - Arch\n" +
-        "🌀 - Debian\n" +
-        "🍎 - Mac OS\n" +
-        "🕳️ - Void\n" +
-        "🎩 - Fedora\n" +
-        "🟣 - Gentoo\n" +
-        "👑 - SteavenLinux\n" +
-        "⛑️ - RedHat\n" +
-        "🦎 - OpenSUSE\n" +
-        "❄️ - NixOS\n" +
-        "😈 - BSD"
-      )
-      .setColor('#0099ff');
-
-    const messageId = args[0];
-    let reactionMessage;
-
-    if (messageId) {
-      try {
-        reactionMessage = await channel.messages.fetch(messageId);
-        await reactionMessage.edit({ embeds: [embed] });
-        message.reply("OS reaction message successfully updated!");
-      } catch (error) {
-        return message.reply("Could not find a message with that ID. Make sure it's in the correct channel.");
-      }
-    } else {
+  } else {
+    try {
       reactionMessage = await channel.send({ embeds: [embed] });
-      message.reply("OS reaction message successfully sent to the channel!");
-    }
-
-    // Add the reactions to the message (it will skip ones that are already there)
-    const emojis = ['🪟', '🐧', '🔼', '🌀', '🍎', '🕳️', '🎩', '🟣', '👑', '⛑️', '🦎', '❄️', '😈'];
-    for (const emoji of emojis) {
-      await reactionMessage.react(emoji).catch(() => { });
+      statusMessage = `OS reaction message successfully sent to <#${channel.id}>!`;
+    } catch (error) {
+      console.error('Failed to send OS reaction message:', error);
+      return { ok: false, message: `Failed to send OS reaction message to <#${channel.id}>.` };
     }
   }
 
-  // Type "/setupverify" to send the verification message, or "/setupverify [Message_ID]" to update an existing one
-  if (command === '/setupverify' && message.member?.permissions.has(PermissionsBitField.Flags.Administrator)) {
-    const messageId = args[0];
-    const result = await sendOrUpdateVerificationMessage(messageId);
-    return message.reply(result.message);
+  // Add the reactions to the message (it will skip ones that are already there)
+  const emojis = ['🪟', '🐧', '🔼', '🌀', '🍎', '🕳️', '🎩', '🟣', '👑', '⛑️', '🦎', '❄️', '😈'];
+  for (const emoji of emojis) {
+    await reactionMessage.react(emoji).catch(() => { });
   }
 
-  // Type "/sendrules" to send the rules embed, or "/sendrules [Message_ID]" to update an existing one
-  if (command === '/sendrules' && message.member?.permissions.has(PermissionsBitField.Flags.Administrator)) {
-    const messageId = args[0];
-    const result = await sendOrUpdateRulesMessage(RULES_CHANNEL_ID, messageId);
-    return message.reply(result.message);
-  }
-
-  // Type "/sendinfo" to send the info embed, or "/sendinfo [Message_ID]" to update an existing one
-  if (command === '/sendinfo' && message.member?.permissions.has(PermissionsBitField.Flags.Administrator)) {
-    const messageId = args[0];
-    const result = await sendOrUpdateInfoMessage(INFO_CHANNEL_ID, messageId);
-    return message.reply(result.message);
-  }
-});
+  return { ok: true, message: statusMessage };
+}
 
 function buildInfoPayload() {
   const embed = new EmbedBuilder()
